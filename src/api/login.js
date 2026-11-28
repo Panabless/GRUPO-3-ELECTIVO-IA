@@ -17,8 +17,11 @@ export default async function handler(req, res) {
     if (!yo) return res.status(403).json({ ok: false, mensaje: 'Su cuenta no tiene un rol asignado en el sistema. Pida acceso al administrador.' });
     return res.status(200).json({ ok: true, token: sesion.access_token, expira_en: sesion.expires_in, usuario: yo });
   } catch (e) {
-    if (e instanceof ErrorDB && (e.status === 400 || e.status === 401)) return res.status(401).json({ ok: false, mensaje: MENSAJES.credenciales });
-    console.error('login:', e.message);
+    console.error('login:', e.status || '', e.codigo || '', e.message);   // queda en los Logs de Vercel, sin datos de la cuenta
+    if (e instanceof ErrorDB && e.codigo === 'invalid_credentials') return res.status(401).json({ ok: false, mensaje: MENSAJES.credenciales });
+    if (e instanceof ErrorDB && e.codigo === 'email_not_confirmed') return res.status(403).json({ ok: false, mensaje: 'Su cuenta todavía no está confirmada. Pida al administrador que la confirme.' });
+    if (e instanceof ErrorDB && e.status === 429) return res.status(429).json({ ok: false, mensaje: 'Demasiados intentos seguidos. Espere un minuto y vuelva a intentar.' });
+    if (e instanceof ErrorDB) return res.status(503).json({ ok: false, mensaje: 'Problema del sistema: el servicio de cuentas rechazó la conexión (configuración del servidor). Avise al equipo.' });
     if (e instanceof SinConexion) return res.status(503).json({ ok: false, mensaje: 'No pudimos conectar con el sistema de cuentas. Reintente en unos segundos.' });
     return res.status(500).json({ ok: false, mensaje: MENSAJES.inesperado });
   }

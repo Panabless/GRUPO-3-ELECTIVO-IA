@@ -7,7 +7,7 @@ export class ErrorDB extends Error {
   constructor(status, datos) {
     super((datos && (datos.message || datos.msg || datos.error_description)) || `Supabase ${status}`);
     this.status = status;
-    this.codigo = datos && (datos.code || datos.error_code);
+    this.codigo = datos && (datos.error_code || datos.code);   // Auth usa error_code; las tablas, code
   }
 }
 
