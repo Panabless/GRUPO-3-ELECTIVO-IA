@@ -18,7 +18,7 @@ El prototipo navegable no necesita instalación: se abre `prototipo/index.html` 
 El servidor valida los datos y el permiso antes de guardar, y la base de datos lo vuelve a revisar con sus políticas (RLS). Una orden anulada no se borra: queda guardada con su motivo.
 
 - **Dirección pública:** https://grupo-3-electivo-ia-src.vercel.app/
-- **Video Avance 8 · pruebas de permisos con dos cuentas (2–3 min):** PENDIENTE (pegar el enlace)
+- **Video Avance 8 · pruebas de permisos con dos cuentas (2–3 min): https://drive.google.com/file/d/1fZ0VVc6j_iDwEzoDCH-g3o16dljTVRe3/view?usp=sharing
 - **Video Avance 7 · PoC (1–2 min):** https://drive.google.com/file/d/11jzKxETePE0DpHelf8HaKgvgIpvL6DFd/view?usp=sharing
 - **Cuentas de prueba:** dos cuentas ficticias, una de controlador y una de operador. Se enviaron por correo a la profesora y **no están en el repositorio**.
 
