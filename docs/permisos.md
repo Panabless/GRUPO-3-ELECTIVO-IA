@@ -133,7 +133,7 @@ create trigger orden_cambio_permitido before update on orden
 
 ## Pruebas de rotura
 
-Las ejecutó Natalia Órdenes con dos cuentas de roles distintos (controlador y operador) en la dirección publicada. Video (2–3 min): PENDIENTE (pegar el enlace).
+Las ejecutó Natalia Órdenes con dos cuentas de roles distintos (controlador y operador) en la dirección publicada. Video (2–3 min): (https://drive.google.com/file/d/1fZ0VVc6j_iDwEzoDCH-g3o16dljTVRe3/view?usp=sharing)
 
 | Prueba | Resultado | Minuto del video |
 |---|---|---|
