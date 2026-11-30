@@ -149,4 +149,4 @@ fetch('/api/ordenes', { method: 'POST', headers: { 'Content-Type': 'application/
   body: JSON.stringify({ id_camion: 'CAM-12', id_sector: 'SEC-A', id_carro: 'CAR-01' }) }).then(r => r.json()).then(console.log)
 ```
 
-**Hallazgo sobre credenciales:** en el Avance 7, la clave secreta del proyecto Supabase anterior se compartió por WhatsApp y en una captura enviada al agente de IA. Nunca entró al repositorio, pero quedó expuesta fuera de él. Medida: el Avance 8 usa un proyecto Supabase nuevo sin clave secreta en uso, y el proyecto anterior se dio de baja (PENDIENTE confirmar).
+**Hallazgo sobre credenciales:** en el Avance 7, la clave secreta del proyecto Supabase anterior se compartió por WhatsApp y en una captura enviada al agente de IA. Nunca entró al repositorio, pero quedó expuesta fuera de él. Medida: el Avance 8 usa un proyecto Supabase nuevo sin clave secreta en uso, y el proyecto anterior dejó de estar conectado a la página.
