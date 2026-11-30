@@ -57,7 +57,7 @@ erDiagram
 Listas de valores:
 - CAMION.estado: normal, alerta, critico, sin_senal, en_proceso, abastecido
 - USUARIO.rol: controlador, supervisor, operador
-- ORDEN.estado: emitida, en_proceso, reasignada, cerrada
+- ORDEN.estado: emitida, en_proceso, reasignada, cerrada, anulada (baja lógica, agregada en el Avance 8)
 - CARRO.estado: disponible, ocupado, fuera_de_servicio
 
 ## 2. Campos obligatorios y ejemplos
@@ -105,3 +105,5 @@ Listas de valores:
 |---|---|---|---|---|---|---|---|---|
 | ORD-001 | ALR-001 | SEC-B | USR-01 | CAR-01 | 2026-10-01 09:45 | cerrada | 2026-10-01 10:05 | |
 | ORD-002 | ALR-002 | SEC-A | USR-01 | CAR-01 | 2026-10-01 10:08 | en_proceso | | |
+
+**Avance 8 · baja lógica:** ORDEN suma `anulada_en` y `motivo_anulacion` (5 a 200 caracteres), ambos opcionales y obligatorios solo cuando el estado es `anulada`. Una orden anulada nunca se borra. Por eso la relación ALERTA–ORDEN queda como «una alerta tiene como máximo una orden vigente»: si la orden se anula, se puede emitir otra para la misma alerta. USUARIO.correo pasa a ser obligatorio y único, porque une a la persona con su cuenta de inicio de sesión. Detalle en [docs/robustecimiento.md](../robustecimiento.md) y [docs/permisos.md](../permisos.md).

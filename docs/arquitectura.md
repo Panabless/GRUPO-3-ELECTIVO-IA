@@ -1,5 +1,7 @@
 # Arquitectura y PoC · Monitor de combustible de flota autónoma (Equipo 3)
 
+> **Actualización Avance 8:** la PoC ahora exige inicio de sesión, separa permisos por rol (controlador y operador) y suma consultar, cambiar estado y anular (baja lógica). Ver [robustecimiento.md](robustecimiento.md) y [permisos.md](permisos.md).
+
 Prueba de concepto (PoC) de la historia **HU-04**: el controlador de flota asigna la orden de reabastecimiento al operador del camión de combustible, indicando el camión y el sector de encuentro. La orden queda guardada de verdad en la base de datos y la pantalla muestra su folio.
 
 ## Diagrama de componentes
@@ -9,7 +11,7 @@ flowchart LR
     P["Controlador de flota"] -->|elige camión, sector y camión de combustible| F["Frontend<br/>src/index.html<br/>(navegador)"]
     F -->|"POST /api/ordenes"| B["Backend<br/>Funciones de Vercel<br/>src/api/"]
     B -->|"201 + folio ORD-00X<br/>o 400/409/503 + mensaje"| F
-    B -->|"lee y guarda con la clave secreta"| D[("Datos<br/>Supabase<br/>camion, sector, usuario,<br/>carro, alerta, orden")]
+    B -->|"lee y guarda con el token de quien inició sesión (RLS)"| D[("Datos<br/>Supabase<br/>camion, sector, usuario,<br/>carro, alerta, orden")]
     D -->|filas o rechazo| B
     G["GitHub<br/>rama main"] -->|cada merge publica| V["Publicación<br/>Vercel"]
     V -.sirve.-> F
@@ -19,7 +21,7 @@ flowchart LR
 | Pieza | Qué hace en nuestra solución | Con qué está hecha | Con quién se comunica |
 |---|---|---|---|
 | Frontend (navegador) | Muestra el formulario «Asignar orden» con tres listas obligatorias (camión, sector de encuentro y camión de combustible), avisa si falta un campo, bloquea el doble clic y muestra el folio o el error sin borrar lo elegido. | Página web (`src/index.html`) hecha con el agente de IA (Claude), sin librerías. | Le pide las listas a `/api/opciones` y le envía la orden a `/api/ordenes`; recibe el folio o un mensaje de error. |
-| Backend (servidor) | Vuelve a validar todo lo que llega, aunque la pantalla ya lo haya revisado: campos obligatorios, que el camión, el sector y el camión de combustible existan, que este último esté disponible, que el camión tenga una alerta activa y que esa alerta no tenga ya una orden. Si algo no cumple, no guarda nada. | Funciones del servidor en Vercel (`src/api/ordenes.js`, `src/api/opciones.js`). | Recibe la orden del frontend; consulta y guarda en Supabase con la clave secreta, que vive solo en las variables de Vercel. |
+| Backend (servidor) | Vuelve a validar todo lo que llega, aunque la pantalla ya lo haya revisado: campos obligatorios, que el camión, el sector y el camión de combustible existan, que este último esté disponible, que el camión tenga una alerta activa y que esa alerta no tenga ya una orden. Si algo no cumple, no guarda nada. | Funciones del servidor en Vercel (`src/api/ordenes.js`, `src/api/opciones.js`). | Recibe la orden del frontend; consulta y guarda en Supabase con el token de la persona que inició sesión, para que se apliquen las políticas RLS. Desde el Avance 8 no usa la clave secreta (ver `docs/permisos.md`). |
 | Datos | Guarda las órdenes y genera el folio (ORD-001, ORD-002…). Es la última barrera: rechaza obligatorios vacíos, estados fuera de lista, claves que no existen y una segunda orden para la misma alerta. | Supabase (Postgres). Tablas: `camion`, `sector`, `usuario`, `carro`, `alerta`, `orden` (`src/db/esquema.sql`), según `docs/datos/estructura_datos.md`. | Solo habla con el backend. El navegador no puede entrar directo: las tablas tienen seguridad por filas activada y sin permisos públicos. |
 | Servicio externo | Ninguno. Los sensores de combustible quedan fuera de la PoC: los niveles son datos de ejemplo cargados en Supabase. | Ninguno. | — |
 | Publicación | Publica la página y las funciones del servidor desde la rama `main`, en una dirección pública que abre sin iniciar sesión. | Vercel conectado a GitHub (carpeta raíz `src`). | Toma el código de GitHub en cada merge a `main`; entrega las variables de entorno al backend. |

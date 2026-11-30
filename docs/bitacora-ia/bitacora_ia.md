@@ -69,3 +69,48 @@
     - Caso 4 (campos vacíos): sin elegir ningún dato. Mostró «Elija el camión que necesita combustible.», «Elija el sector donde el operador se encontrará con el camión.» y «Elija el camión de combustible que irá; la orden le llega a su operador.»
   - Video (22-11-2026): Gabriel Vásquez recorrió la página publicada en incógnito y grabó la demostración: registró la orden de CAM-12 (folio ORD-003) y mostró que se mantiene al recargar; luego intentó una segunda orden para CAM-21, que el servidor rechazó porque ya tenía la orden ORD-002, y una orden para CAM-03, rechazada por no tener alerta activa.
   - Corrección al publicar: la primera versión mostraba «No se pudieron cargar los datos». En los registros (Logs) de Vercel apareció «Invalid API key»: la clave de Supabase se había copiado mal en las variables de entorno. Se volvió a copiar desde la fuente, se republicó y funcionó.
+
+## Encargo 6: Robustecimiento, seguridad y permisos sobre la orden (Avance 8)
+
+**Encargo entregado al agente (formato clase 6.1):**
+- **Contexto:** PoC del Avance 7 publicada (asignar la orden, HU-04, en `src/`). Se entregaron las instrucciones del Avance 8, `docs/historias.md` (HU-04 y HU-05), `docs/datos/estructura_datos.md` y, como especificación, dos tablas propuestas por el agente a partir de las historias y revisadas por Simón Gallardo:
+  - el conjunto de reglas de validación (campo, obligatorio, tipo, largo o rango, mensaje), que quedó en `docs/robustecimiento.md`;
+  - la matriz de permisos: el controlador crea, consulta todas, cierra y anula solo las propias; el operador consulta y marca en proceso solo las de su camión de combustible; el supervisor solo consulta. Quedó en `docs/permisos.md`.
+- **Intención:** Completar sobre la orden las operaciones de consultar, actualizar el estado y anular (baja lógica), con validación en tres capas y estados de pantalla. Agregar inicio de sesión y permisos por rol verificados en el servidor y en la base de datos.
+- **Restricciones:**
+  - Solo la orden y sus tablas, sin ampliar el alcance.
+  - Ninguna regla puede quedar solo en la pantalla, y ocultar un botón no cuenta como permiso.
+  - La clave secreta de Supabase nunca va en el navegador ni en el repositorio.
+  - Nunca borrar filas.
+  - Sin librerías nuevas.
+  - Conservar lo que la persona escribió cuando hay un error.
+  - Datos y cuentas ficticios.
+- **Verificación:**
+  - Los 5 intentos de rotura de la clase 6.1.
+  - Las 4 pruebas de la clase 6.2, con dos cuentas de roles distintos.
+  - Probar las políticas como cada rol directamente en la base de datos, no solo a través de la pantalla.
+
+**Registro:**
+- **Objetivo:** Que la acción de la PoC resista uso real (datos malos, doble envío, cortes) y que cada persona solo pueda hacer lo que su rol permite.
+- **Instrucción entregada:** El encargo de arriba, con las dos tablas como especificación.
+- **Respuesta obtenida:**
+  - `src/db/esquema.sql` nuevo: baja lógica, políticas RLS y disparador de cambios de estado.
+  - `src/api/login.js` y `src/api/_auth.js`.
+  - `src/api/ordenes.js` con consultar, crear, cambiar estado y anular.
+  - `src/index.html` con inicio de sesión, listado, detalle y acciones.
+  - `docs/robustecimiento.md` y `docs/permisos.md`.
+- **Qué se aceptó y qué se corrigió o rechazó:**
+  - **Corregido: políticas que se combinaban mal.** El primer borrador tenía tres políticas de actualización separadas (operador marca en proceso, controlador cierra, controlador anula). Al probarlas como cada rol en Postgres, el controlador **pudo cerrar una orden «emitida»**: Postgres combina la condición de entrada (`using`) de una política con la de salida (`with check`) de otra. Era una política permisiva con apariencia de protegida. Se corrigió dejando una política por rol y moviendo «qué cambio de estado puede hacer cada rol» a un disparador que compara el antes y el después. Se repitió la prueba y ahora se rechaza.
+  - **Rechazado: seguir usando la clave secreta en el servidor.** Esa clave se salta RLS, así que las políticas habrían sido decorativas. Ahora el servidor usa el token de la persona más la clave pública, y la clave secreta se sacó de Vercel.
+  - **Rechazado: iniciar sesión desde el navegador con la librería de Supabase.** Exigía poner la clave pública en la página y permitía hablar con la base de datos sin pasar por el servidor. El inicio de sesión pasa por `/api/login`.
+  - **Corregido: la regla 1:1 entre alerta y orden del Avance 7 (`unique`).** Impedía emitir una orden nueva después de anular. Se cambió por «una sola orden vigente por alerta», que además sigue frenando el doble envío.
+  - **Corregido: un mensaje mostraba tal cual lo que venía en la dirección.** Con `/#orden/<script>` el texto aparecía en el mensaje. La pantalla ya lo escapaba, pero el servidor ahora responde «La orden solicitada no existe».
+  - **Corregido: título equivocado sin conexión.** Al cortar internet, la pantalla decía «Problema del sistema», cuando el problema era la conexión de la persona. Ahora dice «Sin conexión», para distinguir el origen como pide la pauta.
+  - **Aceptado:** los botones se muestran según el rol solo por comodidad. El modo `?prueba` los muestra todos para demostrar que el servidor decide.
+  - **Declarado como pendiente:** los folios pueden saltar números cuando la base de datos rechaza un intento.
+- **Cómo se verificó:**
+  - **Base de datos:** se ejecutó `esquema.sql` dos veces seguidas en un Postgres 16 local, con los roles `anon` y `authenticated` y `auth.jwt()` imitando Supabase. Se hicieron 33 pruebas actuando como cada rol: sin sesión, cuenta sin rol, controlador, operador A, operador B y supervisor. Ver, crear, cambiar, borrar, anular sin motivo, motivo de 300 caracteres y cambios de estado fuera de orden.
+  - **Servidor:** más de 30 casos contra un Supabase simulado: inicio de sesión, 401 sin token, 404 del registro de otro operador, 403 del operador que crea o anula, doble envío, base de datos caída.
+  - **Pantalla:** recorrido completo en un navegador automático, con 14 capturas, incluido el modo sin conexión.
+  - **En Vercel con Supabase real (28 y 29-11-2026):** Simón Gallardo creó el proyecto Supabase y las dos cuentas, y comprobó el inicio de sesión del controlador. Natalia Órdenes ejecutó las 4 pruebas de rotura con las cuentas de controlador y operador, grabadas en el video (minutos en `docs/permisos.md`), y las pruebas de robustez de `docs/robustecimiento.md`.
+  - **Corrección al publicar:** el primer inicio de sesión decía «Correo o contraseña incorrectos» aunque el problema era de configuración, porque el servidor juntaba en un solo mensaje tres causas distintas: contraseña equivocada, cuenta sin confirmar y clave mal configurada. Se separaron los tres casos (el de configuración ahora dice «Problema del sistema…»), y así se vio que una variable de Vercel estaba mal. Se corrigió y se republicó.
