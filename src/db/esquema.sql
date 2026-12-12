@@ -1,4 +1,4 @@
--- PoC Equipo 3 · Órdenes de reabastecimiento (HU-04 y HU-05) · Avance 8
+-- MVP Equipo 3 · Flujo principal HU-01 a HU-05 · Avance 9 (base: Avance 8)
 -- Ejecutar completo en Supabase: SQL Editor -> New query -> pegar -> Run.
 -- Crea las tablas según docs/datos/estructura_datos.md, las reglas de la base de datos (tercera capa
 -- de validación), los permisos por rol con seguridad a nivel de fila (RLS) y datos de ejemplo inventados.
@@ -7,7 +7,7 @@
 
 drop table if exists orden, alerta, carro, camion, sector, usuario cascade;
 drop sequence if exists orden_folio;
-drop function if exists usuario_actual(), rol_actual(), yo(), validar_cambio_orden() cascade;
+drop function if exists usuario_actual(), rol_actual(), yo(), validar_cambio_orden(), registrar_abastecimiento() cascade;
 
 -- ============================================================ tablas
 create table sector (
@@ -164,6 +164,23 @@ end $$;
 create trigger orden_cambio_permitido before update on orden
   for each row execute function validar_cambio_orden();
 
+-- Al confirmar el cierre (HU-05), el camión sale de la lista de pendientes: queda «abastecido», con la hora
+-- del abastecimiento, y su alerta deja de estar activa. Así el turno siguiente ve que ya fue atendido.
+create function registrar_abastecimiento() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if new.estado = 'cerrada' and old.estado <> 'cerrada' then
+    update alerta set activa = false where id_alerta = new.id_alerta;
+    update camion set estado = 'abastecido', ultimo_abastecimiento = new.cerrada_en
+      where id_camion = (select id_camion from alerta where id_alerta = new.id_alerta);
+  end if;
+  return new;
+end $$;
+revoke all on function registrar_abastecimiento() from public, anon, authenticated;
+
+create trigger orden_cierre_abastece after update on orden
+  for each row execute function registrar_abastecimiento();
+
 -- ============================================================ datos de ejemplo (inventados)
 insert into sector values ('SEC-A', 'Sector A'), ('SEC-B', 'Sector B'), ('SEC-C', 'Sector C'), ('SEC-D', 'Sector D');
 
@@ -172,27 +189,51 @@ insert into usuario values
   ('USR-01', 'Controlador Turno A', 'controlador.a@ejemplo.cl', 'controlador'),
   ('USR-02', 'Supervisor de turno', 'supervisor@ejemplo.cl', 'supervisor'),
   ('USR-03', 'Operador camión de combustible A', 'operador.a@ejemplo.cl', 'operador'),
-  ('USR-04', 'Operador camión de combustible B', 'operador.b@ejemplo.cl', 'operador');
+  ('USR-04', 'Operador camión de combustible B', 'operador.b@ejemplo.cl', 'operador'),
+  ('USR-05', 'Operador camión de combustible C', 'operador.c@ejemplo.cl', 'operador'),
+  -- Avance 9: una cuenta nueva por participante de la ronda de validación (rol controlador, datos ficticios).
+  ('USR-11', 'Participante 1', 'participante1@ejemplo.cl', 'controlador'),
+  ('USR-12', 'Participante 2', 'participante2@ejemplo.cl', 'controlador'),
+  ('USR-13', 'Participante 3', 'participante3@ejemplo.cl', 'controlador'),
+  ('USR-14', 'Participante 4', 'participante4@ejemplo.cl', 'controlador'),
+  ('USR-15', 'Participante 5', 'participante5@ejemplo.cl', 'controlador'),
+  ('USR-20', 'Persona que decide', 'decide@ejemplo.cl', 'supervisor');
 
+-- Flota de ejemplo. Las horas son relativas al momento de ejecutar este archivo, para que siempre se vean recientes.
 insert into camion values
-  ('CAM-07', 'Camión 07', 12, 'critico', '2026-11-26 21:10-03'),
-  ('CAM-12', 'Camión 12', 13, 'critico', '2026-11-26 18:40-03'),
-  ('CAM-19', 'Camión 19', 14, 'critico', '2026-11-26 20:30-03'),
-  ('CAM-21', 'Camión 21', 40, 'sin_senal', '2026-11-26 23:05-03'),
-  ('CAM-03', 'Camión 03', 33, 'normal', '2026-11-27 06:15-03');
+  ('CAM-03', 'Camión 03', 33, 'normal',    now() - interval '5 hours'),
+  ('CAM-05', 'Camión 05', 58, 'normal',    now() - interval '3 hours'),
+  ('CAM-07', 'Camión 07', 12, 'critico',   now() - interval '11 hours'),
+  ('CAM-09', 'Camión 09', 18, 'alerta',    now() - interval '9 hours'),
+  ('CAM-12', 'Camión 12', 13, 'critico',   now() - interval '10 hours'),
+  ('CAM-15', 'Camión 15', 71, 'normal',    now() - interval '2 hours'),
+  ('CAM-19', 'Camión 19', 14, 'critico',   now() - interval '12 hours'),
+  ('CAM-21', 'Camión 21', 40, 'sin_senal', now() - interval '8 hours'),   -- sin señal: el 40 % es un dato viejo
+  ('CAM-24', 'Camión 24', 46, 'normal',    now() - interval '6 hours'),
+  ('CAM-28', 'Camión 28', 22, 'sin_senal', now() - interval '13 hours');  -- sin señal
 
 insert into carro values
   ('CAR-01', 'Camión de combustible 1', 'USR-03', 'disponible'),
-  ('CAR-02', 'Camión de combustible 2', 'USR-04', 'fuera_de_servicio');
+  ('CAR-02', 'Camión de combustible 2', 'USR-04', 'fuera_de_servicio'),
+  ('CAR-03', 'Camión de combustible 3', 'USR-05', 'disponible');
 
+-- Alertas: las antiguas (activa = false) son el historial que se ve en los antecedentes (HU-02).
 insert into alerta (id_alerta, id_camion, nivel_detectado, creada_en, activa) values
-  ('ALR-100', 'CAM-19', 11, '2026-11-25 09:00-03', false),   -- alerta antigua, ya atendida
-  ('ALR-101', 'CAM-07', 12, now(), true),
-  ('ALR-102', 'CAM-12', 13, now(), true),
-  ('ALR-103', 'CAM-19', 14, now(), true),
-  ('ALR-104', 'CAM-21', null, now(), true);                   -- sin señal: no hay nivel que registrar
+  ('ALR-090', 'CAM-07', 14, now() - interval '2 days',   false),
+  ('ALR-091', 'CAM-12', 13, now() - interval '30 hours', false),
+  ('ALR-092', 'CAM-21', 16, now() - interval '3 days',   false),
+  ('ALR-100', 'CAM-19', 11, now() - interval '2 days',   false),
+  ('ALR-101', 'CAM-07', 12, now() - interval '40 minutes', true),
+  ('ALR-102', 'CAM-12', 13, now() - interval '25 minutes', true),
+  ('ALR-103', 'CAM-19', 14, now() - interval '70 minutes', true),
+  ('ALR-104', 'CAM-21', null, now() - interval '50 minutes', true),   -- sin señal: no hay nivel que registrar
+  ('ALR-105', 'CAM-28', null, now() - interval '15 minutes', true),
+  ('ALR-106', 'CAM-09', 18, now() - interval '20 minutes', true);
 -- CAM-03 no tiene alerta activa: sirve para probar que el servidor rechaza la orden.
 
--- Orden antigua del operador B (ORD-001, cerrada). Sirve para la prueba de pedir el registro de otro usuario.
+-- ORD-001: orden antigua del operador B, cerrada (prueba de pedir el registro de otro usuario, Avance 8).
 insert into orden (id_alerta, id_sector, id_usuario, id_carro, emitida_en, estado, cerrada_en)
-values ('ALR-100', 'SEC-C', 'USR-01', 'CAR-02', '2026-11-25 09:05-03', 'cerrada', '2026-11-25 09:40-03');
+values ('ALR-100', 'SEC-C', 'USR-01', 'CAR-02', now() - interval '2 days', 'cerrada', now() - interval '2 days' + interval '35 minutes');
+-- ORD-002: CAM-19 ya va a abastecerse (en proceso). Sirve para la tarea de confirmar el cierre (HU-05).
+insert into orden (id_alerta, id_sector, id_usuario, id_carro, emitida_en, estado)
+values ('ALR-103', 'SEC-B', 'USR-01', 'CAR-01', now() - interval '60 minutes', 'en_proceso');

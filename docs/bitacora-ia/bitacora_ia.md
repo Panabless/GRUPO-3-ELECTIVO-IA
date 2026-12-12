@@ -114,3 +114,37 @@
   - **Pantalla:** recorrido completo en un navegador automático, con 14 capturas, incluido el modo sin conexión.
   - **En Vercel con Supabase real (28 y 29-11-2026):** Simón Gallardo creó el proyecto Supabase y las dos cuentas, y comprobó el inicio de sesión del controlador. Natalia Órdenes ejecutó las 4 pruebas de rotura con las cuentas de controlador y operador, grabadas en el video (minutos en `docs/permisos.md`), y las pruebas de robustez de `docs/robustecimiento.md`.
   - **Corrección al publicar:** el primer inicio de sesión decía «Correo o contraseña incorrectos» aunque el problema era de configuración, porque el servidor juntaba en un solo mensaje tres causas distintas: contraseña equivocada, cuenta sin confirmar y clave mal configurada. Se separaron los tres casos (el de configuración ahora dice «Problema del sistema…»), y así se vio que una variable de Vercel estaba mal. Se corrigió y se republicó.
+
+## Encargo 7: Completar el flujo principal y preparar la validación (Avance 9)
+
+**Encargo entregado al agente (formato clase 6.1):**
+- **Contexto:** la PoC del Avance 8 cubre HU-04 y HU-05 con inicio de sesión y permisos. El Avance 9 pide que el MVP cubra el flujo principal completo de `docs/historias.md` (HU-01 a HU-05) y que se valide con usuarios. Se entregaron las instrucciones del Avance 9, las historias y el código publicado.
+- **Intención:** Agregar la vista de monitoreo de la flota (HU-01), el tratamiento de la información no confiable (HU-03) y los antecedentes del camión (HU-02), y conectarlos con asignar (HU-04) y cerrar (HU-05). Además, preparar el plan de pruebas y el guion de las sesiones.
+- **Restricciones:**
+  - Un solo flujo, sin funciones nuevas fuera de las historias.
+  - Respetar la matriz de permisos del Avance 8: el operador no ve la flota.
+  - Mantener la decisión ética del Avance 5: los camiones sin señal van primero y nunca se muestran como normales.
+  - Datos y cuentas ficticios.
+  - Nada de los participantes en el repositorio.
+- **Verificación:**
+  - Plan de pruebas con 3 filas por criterio, ejecutado por el equipo sobre la versión publicada.
+  - Reglas de la base de datos probadas como cada rol.
+
+**Registro:**
+- **Objetivo:** Un MVP que permita hacer en las sesiones las tareas T1 (revisar la flota), T2 (asignar) y T3 (cerrar) sin explicaciones.
+- **Instrucción entregada:** El encargo de arriba.
+- **Respuesta obtenida:**
+  - `src/api/camiones.js` (flota y antecedentes).
+  - Vistas «Monitoreo de la flota» y «Camión» en `src/index.html`.
+  - Disparador de cierre y flota de ejemplo con historial y cuentas de participantes en `esquema.sql`.
+  - `docs/pruebas.md`, `docs/validacion.md` (diseño de la ronda y plantilla) y la sección MVP del README.
+- **Qué se aceptó y qué se corrigió o rechazó:**
+  - **Corregido: el cierre no sacaba al camión de los pendientes.** En el Avance 8, confirmar el cierre solo cambiaba la orden: el camión seguía «crítico» y con su alerta activa, lo que contradice HU-05 («que el camión salga de la lista de pendientes»). Se agregó un disparador en la base de datos que, al cerrar, desactiva la alerta y deja el camión «abastecido» con la hora.
+  - **Corregido: la columna «Orden» del monitoreo quedaba cortada.** Se vio al revisar las capturas del recorrido. Se ensanchó la página y se acortó el encabezado.
+  - **Corregido: un mensaje decía «no permite confirmar el cierre órdenes».** Se detectó al redactar la fila C5 del plan de pruebas. Ahora cada acción tiene su propio texto de permiso.
+  - **Aceptado con revisión pendiente del equipo:** los criterios de aceptación de HU-02 a HU-05 no existían en el Avance 4. El agente los redactó a partir del texto de cada historia y quedaron marcados así en `pruebas.md`.
+  - **Rechazado: dejar que el operador vea el monitoreo.** Habría sido más simple, pero contradice la matriz de permisos.
+- **Cómo se verificó:**
+  - **Base de datos:** se ejecutó `esquema.sql` dos veces en un Postgres 16 local que imita Supabase. Al cerrar ORD-002, CAM-19 quedó «abastecido» y su alerta inactiva. La cuenta de un participante pudo crear una orden. La cuenta de quien decide (supervisor) no pudo crear: la rechazó RLS.
+  - **Pantalla:** recorrido automático contra un Supabase simulado, con 10 capturas: monitoreo, sin señal, antecedentes, asignar con el camión ya elegido, cierre, camión inexistente, operador sin acceso y base de datos caída.
+  - **Versión publicada:** la verifica el equipo con `docs/pruebas.md` (PENDIENTE).
