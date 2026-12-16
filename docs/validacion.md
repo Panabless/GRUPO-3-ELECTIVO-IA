@@ -1,6 +1,6 @@
 # Validación del MVP con usuarios · Equipo 3
 
-**Versión evaluada:** https://grupo-3-electivo-ia-src.vercel.app/ (rama `dev` publicada en Vercel, commit `b3bac18` para ambas sesiones). Entre una sesión y otra no se modificó el sistema; solo se restauraron los datos de ejemplo con `src/db/esquema.sql`.
+**Versión evaluada:** https://grupo-3-electivo-ia-src.vercel.app/ (rama `dev` publicada en Vercel, commit `b3bac18` para ambas sesiones). Entre una sesión y otra no se modificó el sistema. Las mejoras MUST se implementaron después de la segunda sesión, en el commit `95e4d22`.
 
 **Flujo principal evaluado:** revisar el combustible de la flota (HU-01), reconocer la información no confiable (HU-03), revisar los antecedentes (HU-02), asignar la orden (HU-04) y confirmar el cierre (HU-05).
 
@@ -112,8 +112,8 @@ Tablero: _(link a GitHub Projects)_. La clasificación la hizo el equipo.
 
 | Mejora MUST | Hallazgo | Commit | Prueba que lo detectó, ejecutada de nuevo | Resultado |
 |---|---|---|---|---|
-| Cierre visible desde el monitoreo y el listado | H1 | _(commit en `dev`)_ | `pruebas.md` C5 flujo completo, ahora desde el botón «Cerrar ORD-002» del monitoreo | ⬜ |
-| Abastecido sin nivel anterior | O2 | _(commit en `dev`)_ | `pruebas.md` C5 flujo completo: después del cierre, CAM-19 dice «Abastecido · nueva lectura pendiente» | ⬜ |
+| Cierre visible desde el monitoreo y el listado | H1 | `95e4d22` | `pruebas.md` C5 flujo completo, ahora desde el botón «Cerrar ORD-002» del monitoreo (ejecutada por Simón Gallardo, 15-12-2026, versión publicada) | ✅ El botón aparece en la fila de CAM-19 y el cierre se confirma |
+| Abastecido sin nivel anterior | O2 | `95e4d22` | `pruebas.md` C5 flujo completo: después del cierre, CAM-19 dice «Abastecido · nueva lectura pendiente» (misma ejecución) | ✅ Ya no muestra el 14 % |
 
 ## 7. Retroalimentación a los participantes
 
