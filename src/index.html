@@ -179,7 +179,9 @@ async function router() {
 window.addEventListener('hashchange', router);
 
 // ---------------------------------------------------------------- monitoreo de la flota (HU-01, HU-03)
-const nivelTxt = c => c.clasificacion.nivel === 'sin_senal'
+const nivelTxt = c => c.clasificacion.nivel === 'abastecido'
+  ? `<span class="barra c-abastecido"><i style="width:100%;background:var(--ok)"></i></span><b class="c-abastecido">Abastecido</b> <span class="ayuda">· nueva lectura pendiente</span>`
+  : c.clasificacion.nivel === 'sin_senal'
   ? `<span class="barra c-sin_senal"><i style="width:100%"></i></span>— <span class="no-confiable">último dato ${esc(c.nivel_combustible)} %, no confiable</span>`
   : `<span class="barra c-${esc(c.clasificacion.nivel)}"><i style="width:${Math.max(0, Math.min(100, Number(c.nivel_combustible)))}%"></i></span><b>${esc(c.nivel_combustible)} %</b>`;
 const chipCamion = c => `<span class="estado c-${esc(c.clasificacion.nivel)}">${esc(c.clasificacion.texto)}</span>`;
@@ -199,7 +201,7 @@ async function verMonitor() {
   const nCrit = atencion.filter(c => c.clasificacion.nivel === 'critico').length, nSin = atencion.filter(c => c.clasificacion.nivel === 'sin_senal').length;
   const puedeAsignar = SESION.usuario.rol === 'controlador';
   const fila = c => `<tr><td><a href="#camion/${esc(c.id_camion)}"><b>${esc(c.id_camion)}</b></a></td><td>${nivelTxt(c)}</td><td>${chipCamion(c)}</td><td>${hace(c.ultimo_abastecimiento)}</td>
-    <td>${c.orden_vigente ? `<a href="#orden/${esc(c.orden_vigente.id_orden)}">${esc(c.orden_vigente.id_orden)}</a> ${chip(c.orden_vigente.estado)}`
+    <td>${c.orden_vigente ? (puedeAsignar && c.orden_vigente.estado === 'en_proceso' ? `<a class="btn chico" style="display:inline-flex;align-items:center;text-decoration:none" href="#orden/${esc(c.orden_vigente.id_orden)}">Cerrar ${esc(c.orden_vigente.id_orden)}</a>` : `<a href="#orden/${esc(c.orden_vigente.id_orden)}">${esc(c.orden_vigente.id_orden)}</a> ${chip(c.orden_vigente.estado)}`)
       : (puedeAsignar && c.alerta_activa ? `<a class="btn chico" style="display:inline-flex;align-items:center;text-decoration:none" href="#ordenes/${esc(c.id_camion)}">Asignar orden</a>` : '—')}</td></tr>`;
   const tabla = lista => `<div class="tabla"><table><thead><tr><th>Camión</th><th>Nivel</th><th>Estado</th><th>Último abastec.</th><th>Orden</th></tr></thead><tbody>${lista.map(fila).join('')}</tbody></table></div>`;
   $('flota').innerHTML = `<div class="resumen"><span class="c-critico">${nCrit} bajo ${r.umbral} %</span><span class="c-sin_senal">${nSin} sin señal</span><span>${resto.length} sin alerta crítica</span></div>
@@ -240,7 +242,7 @@ async function verCamion(id) {
       : '<div class="tarjeta vacio"><b>Sin alertas registradas.</b>Este camión no ha bajado del umbral recientemente.</div>'}
     <h2>Órdenes de este camión</h2>
     ${r.ordenes.length ? `<div class="tabla"><table><thead><tr><th>Folio</th><th>Sector</th><th>Camión de combustible</th><th>Estado</th><th>Emitida</th></tr></thead><tbody>${r.ordenes.map(o =>
-      `<tr><td><a href="#orden/${esc(o.id_orden)}"><b>${esc(o.id_orden)}</b></a></td><td>${esc(o.sector?.nombre)}</td><td>${esc(o.carro?.nombre)}</td><td>${chip(o.estado)}</td><td>${hora(o.emitida_en)}</td></tr>`).join('')}</tbody></table></div>`
+      `<tr><td><a href="#orden/${esc(o.id_orden)}"><b>${esc(o.id_orden)}</b></a></td><td>${esc(o.sector?.nombre)}</td><td>${esc(o.carro?.nombre)}</td><td>${chip(o.estado)}${o.estado === 'en_proceso' && SESION.usuario.rol === 'controlador' ? ` <a class="btn chico" style="display:inline-flex;align-items:center;text-decoration:none;margin-left:6px" href="#orden/${esc(o.id_orden)}">Confirmar cierre</a>` : ''}</td><td>${hora(o.emitida_en)}</td></tr>`).join('')}</tbody></table></div>`
       : '<div class="tarjeta vacio"><b>Sin órdenes anteriores.</b>Las órdenes que se asignen a este camión aparecerán aquí.</div>'}`;
 }
 
