@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Órdenes de reabastecimiento · Equipo 3</title>
+<title>Monitor de combustible · Equipo 3</title>
 <style>
   /* Mismo sistema mínimo del prototipo: texto 24/16 px · acción #1D4ED8 · alerta #B42318 · espaciado 8 px */
   :root { --accion:#1D4ED8; --accion-suave:#E8EEFC; --alerta:#B42318; --alerta-suave:#FDECEA; --ok:#067647; --ok-suave:#E7F6EC;
@@ -11,7 +11,7 @@
   * { box-sizing: border-box; }
   body { margin:0; background:var(--fondo); color:var(--tinta); font:16px/1.5 system-ui,"Segoe UI",Roboto,Arial,sans-serif; }
   button, select, input, textarea { font: inherit; }
-  .app { max-width: 760px; margin: 0 auto; padding: calc(var(--u)*2); }
+  .app { max-width: 920px; margin: 0 auto; padding: calc(var(--u)*2); }
   .cab { display:flex; justify-content:space-between; align-items:center; gap:var(--u); flex-wrap:wrap; color:var(--gris); margin-bottom:calc(var(--u)*2); }
   .quien { display:flex; gap:var(--u); align-items:center; flex-wrap:wrap; }
   .rol { border:1px solid var(--gris); border-radius:999px; padding:0 var(--u); font-size:14px; }
@@ -56,6 +56,19 @@
   dt { color:var(--gris); } dd { margin:0; font-weight:600; }
   .pie { color:var(--gris); margin-top:calc(var(--u)*4); font-size:14px; }
   a { color:var(--accion); }
+  .nav { display:flex; gap:var(--u); margin:0 0 calc(var(--u)*2); border-bottom:1px solid var(--linea); }
+  .nav a { padding:var(--u) calc(var(--u)*2); text-decoration:none; color:var(--gris); font-weight:700; border-bottom:3px solid transparent; }
+  .nav a.activa { color:var(--accion); border-bottom-color:var(--accion); }
+  .resumen { display:flex; gap:var(--u); flex-wrap:wrap; margin-bottom:calc(var(--u)*2); }
+  .resumen span { background:var(--blanco); border:1px solid var(--linea); border-radius:999px; padding:2px 12px; font-weight:700; }
+  .c-critico, .c-sin_senal { color:var(--alerta); } .c-bajo { color:#B54708; } .c-normal { color:var(--gris); } .c-abastecido { color:var(--ok); }
+  .barra { display:inline-block; width:64px; height:8px; background:var(--linea); border-radius:4px; vertical-align:middle; margin-right:6px; overflow:hidden; }
+  .barra i { display:block; height:100%; background:var(--gris); }
+  .barra.c-critico i { background:var(--alerta); } .barra.c-bajo i { background:#B54708; } .barra.c-sin_senal i { background:repeating-linear-gradient(45deg,#9CA3AF 0 4px,#E5E7EB 4px 8px); }
+  .no-confiable { color:var(--alerta); font-size:14px; font-style:italic; }
+  .aviso { border:2px solid #B54708; background:#FFF6E5; border-radius:12px; padding:calc(var(--u)*2); margin-bottom:calc(var(--u)*2); }
+  .aviso b { color:#B54708; }
+  details summary { cursor:pointer; color:var(--accion); font-weight:700; margin:var(--u) 0; }
   .enlace { background:none; border:0; color:var(--accion); text-decoration:underline; cursor:pointer; padding:0; }
 </style>
 </head>
@@ -64,8 +77,7 @@
   <div class="cab"><span>Monitor de combustible · Equipo 3</span><span class="quien" id="quien"></span></div>
   <div id="aviso-prueba"></div>
   <div id="vista"></div>
-  <p class="pie">Datos de ejemplo, inventados. Las demás pantallas del flujo siguen simuladas en el
-    <a href="https://grupo-3-electivo-ia-prototipo.vercel.app/">prototipo navegable</a>.</p>
+  <p class="pie">Datos de ejemplo, inventados. MVP del flujo principal (HU-01 a HU-05) · Equipo 3.</p>
 </main>
 
 <script>
@@ -76,7 +88,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
 const ESTADO = { emitida:'emitida', en_proceso:'en proceso', cerrada:'cerrada', anulada:'anulada', reasignada:'reasignada' };
 const ROL = { controlador:'Controlador de flota', operador:'Operador camión de combustible', supervisor:'Supervisor' };
-const CAMION_ESTADO = { critico:'crítico', sin_senal:'sin señal', normal:'normal', alerta:'alerta', en_proceso:'en proceso', abastecido:'abastecido' };
+const CAMION_ESTADO = { critico:'crítico', sin_senal:'sin señal (no confiable)', normal:'normal', alerta:'bajo', en_proceso:'en proceso', abastecido:'abastecido' };
 const hora = iso => iso ? new Date(iso).toLocaleString('es-CL', { dateStyle:'short', timeStyle:'short' }) : '—';
 const chip = e => `<span class="estado e-${esc(e)}">${esc(ESTADO[e] || e)}</span>`;
 const cargando = txt => `<div class="tarjeta cargando"><div class="girando" aria-hidden="true"></div>${txt}</div>`;
@@ -145,37 +157,119 @@ async function entrar(ev) {
 }
 
 // ---------------------------------------------------------------- rutas
-// #ordenes (listado) · #orden/ORD-001 (detalle). Sin sesión, cualquier ruta muestra el inicio de sesión.
+// #monitor (flota, HU-01/HU-03) · #camion/CAM-07 (antecedentes, HU-02) · #ordenes y #ordenes/CAM-07 (asignar, HU-04)
+// · #orden/ORD-001 (detalle y cierre, HU-05). Sin sesión, cualquier ruta muestra el inicio de sesión.
+const veMonitor = () => ['controlador', 'supervisor'].includes(SESION?.usuario?.rol);
+function pintarNav(activa) {
+  return veMonitor() ? `<nav class="nav" aria-label="Secciones"><a href="#monitor" class="${activa === 'monitor' ? 'activa' : ''}">Monitoreo de la flota</a><a href="#ordenes" class="${activa === 'ordenes' ? 'activa' : ''}">Órdenes</a></nav>` : '';
+}
 async function router() {
   if (!SESION) return mostrarLogin(location.hash.length > 1 ? 'Inicie sesión para ver esta página.' : '');
   pintarQuien();
-  const m = location.hash.match(/^#orden\/(.+)$/);
-  try { m ? await verDetalle(decodeURIComponent(m[1])) : await verListado(); } catch (e) { /* sesión vencida: ya se mostró el inicio */ }
+  const h = location.hash;
+  let m;
+  try {
+    if ((m = h.match(/^#orden\/(.+)$/))) await verDetalle(decodeURIComponent(m[1]));
+    else if ((m = h.match(/^#camion\/(.+)$/))) await verCamion(decodeURIComponent(m[1]));
+    else if ((m = h.match(/^#ordenes(?:\/(.+))?$/))) await verListado('', m[1] ? decodeURIComponent(m[1]) : '');
+    else if (veMonitor()) await verMonitor();
+    else await verListado();
+  } catch (e) { /* sesión vencida: ya se mostró el inicio */ }
 }
 window.addEventListener('hashchange', router);
 
+// ---------------------------------------------------------------- monitoreo de la flota (HU-01, HU-03)
+const nivelTxt = c => c.clasificacion.nivel === 'abastecido'
+  ? `<span class="barra c-abastecido"><i style="width:100%;background:var(--ok)"></i></span><b class="c-abastecido">Abastecido</b> <span class="ayuda">· nueva lectura pendiente</span>`
+  : c.clasificacion.nivel === 'sin_senal'
+  ? `<span class="barra c-sin_senal"><i style="width:100%"></i></span>— <span class="no-confiable">último dato ${esc(c.nivel_combustible)} %, no confiable</span>`
+  : `<span class="barra c-${esc(c.clasificacion.nivel)}"><i style="width:${Math.max(0, Math.min(100, Number(c.nivel_combustible)))}%"></i></span><b>${esc(c.nivel_combustible)} %</b>`;
+const chipCamion = c => `<span class="estado c-${esc(c.clasificacion.nivel)}">${esc(c.clasificacion.texto)}</span>`;
+const hace = iso => { if (!iso) return '—'; const min = Math.round((Date.now() - new Date(iso)) / 60000);
+  return min < 60 ? `hace ${Math.max(min, 0)} min` : min < 48 * 60 ? `hace ${Math.round(min / 60)} h` : `hace ${Math.round(min / 1440)} días`; };
+
+async function verMonitor() {
+  $('vista').innerHTML = `${pintarNav('monitor')}<h1>Estado de combustible de la flota</h1><div id="flota" aria-live="polite">${cargando('Cargando la flota…')}</div>`;
+  const r = await api('api/camiones');
+  if (!$('flota')) return;
+  if (!r.ok) {
+    $('flota').innerHTML = cajaError('No se pudo cargar la flota.', r.mensaje, '<button class="btn chico" type="button" id="re-flota">Reintentar</button>');
+    $('re-flota').onclick = verMonitor; return;
+  }
+  if (!r.camiones.length) { $('flota').innerHTML = '<div class="tarjeta vacio"><b>No hay camiones registrados.</b>Cuando la flota tenga equipos con sensor, aparecerán aquí.</div>'; return; }
+  const atencion = r.camiones.filter(c => c.clasificacion.atencion), resto = r.camiones.filter(c => !c.clasificacion.atencion);
+  const nCrit = atencion.filter(c => c.clasificacion.nivel === 'critico').length, nSin = atencion.filter(c => c.clasificacion.nivel === 'sin_senal').length;
+  const puedeAsignar = SESION.usuario.rol === 'controlador';
+  const fila = c => `<tr><td><a href="#camion/${esc(c.id_camion)}"><b>${esc(c.id_camion)}</b></a></td><td>${nivelTxt(c)}</td><td>${chipCamion(c)}</td><td>${hace(c.ultimo_abastecimiento)}</td>
+    <td>${c.orden_vigente ? (puedeAsignar && c.orden_vigente.estado === 'en_proceso' ? `<a class="btn chico" style="display:inline-flex;align-items:center;text-decoration:none" href="#orden/${esc(c.orden_vigente.id_orden)}">Cerrar ${esc(c.orden_vigente.id_orden)}</a>` : `<a href="#orden/${esc(c.orden_vigente.id_orden)}">${esc(c.orden_vigente.id_orden)}</a> ${chip(c.orden_vigente.estado)}`)
+      : (puedeAsignar && c.alerta_activa ? `<a class="btn chico" style="display:inline-flex;align-items:center;text-decoration:none" href="#ordenes/${esc(c.id_camion)}">Asignar orden</a>` : '—')}</td></tr>`;
+  const tabla = lista => `<div class="tabla"><table><thead><tr><th>Camión</th><th>Nivel</th><th>Estado</th><th>Último abastec.</th><th>Orden</th></tr></thead><tbody>${lista.map(fila).join('')}</tbody></table></div>`;
+  $('flota').innerHTML = `<div class="resumen"><span class="c-critico">${nCrit} bajo ${r.umbral} %</span><span class="c-sin_senal">${nSin} sin señal</span><span>${resto.length} sin alerta crítica</span></div>
+    <h2>Requieren atención (${atencion.length})</h2>
+    ${atencion.length ? tabla(atencion) : '<div class="tarjeta vacio"><b>Ningún camión requiere atención.</b>Todos están sobre el umbral crítico y con señal.</div>'}
+    <p class="ayuda">Primero van los camiones sin señal: no se sabe cuánto combustible les queda. Toque un camión para ver sus antecedentes antes de decidir.</p>
+    <details><summary>Ver el resto de la flota (${resto.length})</summary>${resto.length ? tabla(resto) : ''}</details>
+    <p class="ayuda">Actualizado ${hora(r.actualizado)} · <button class="enlace" type="button" id="refrescar">Actualizar</button></p>`;
+  $('refrescar').onclick = verMonitor;
+}
+
+// ---------------------------------------------------------------- antecedentes del camión (HU-02, HU-03)
+async function verCamion(id) {
+  $('vista').innerHTML = `${pintarNav('monitor')}<p><a href="#monitor">← Volver al monitoreo</a></p><h1>Camión ${esc(id)}</h1><div id="camion" aria-live="polite">${cargando('Cargando antecedentes…')}</div>`;
+  const r = await api('api/camiones?id=' + encodeURIComponent(id));
+  if (!$('camion')) return;
+  if (!r.ok) {
+    $('camion').innerHTML = cajaError(r.status === 404 ? 'No encontramos ese camión.' : 'No se pudieron cargar los antecedentes.', r.mensaje,
+      r.status === 404 ? '<a class="btn chico" href="#monitor" style="display:inline-flex;align-items:center;text-decoration:none;margin-top:8px">Volver al monitoreo</a>' : '<button class="btn chico" type="button" id="re-cam">Reintentar</button>');
+    if ($('re-cam')) $('re-cam').onclick = () => verCamion(id);
+    return;
+  }
+  const c = r.camion, puedeAsignar = SESION.usuario.rol === 'controlador';
+  const aviso = c.clasificacion.nivel === 'sin_senal'
+    ? `<div class="aviso" role="alert"><b>Información no confiable.</b><p style="margin:8px 0 0">El sensor de ${esc(c.id_camion)} no reporta. El último nivel conocido (${esc(c.nivel_combustible)} %) puede estar desactualizado. Confirme por radio con el operador del camión antes de decidir su reabastecimiento.</p></div>` : '';
+  const accion = c.orden_vigente
+    ? `<p>Ya tiene la orden <a href="#orden/${esc(c.orden_vigente.id_orden)}"><b>${esc(c.orden_vigente.id_orden)}</b></a> ${chip(c.orden_vigente.estado)}.</p>`
+    : puedeAsignar && c.alerta_activa ? `<div class="acciones"><a class="btn" style="display:inline-flex;align-items:center;text-decoration:none" href="#ordenes/${esc(c.id_camion)}">Asignar orden de reabastecimiento</a></div>`
+    : `<p class="ayuda">${c.alerta_activa ? 'Su rol solo permite consultar.' : 'No tiene una alerta activa: no corresponde asignarle una orden.'}</p>`;
+  $('camion').innerHTML = `${aviso}<div class="tarjeta"><dl>
+      <dt>Estado</dt><dd>${chipCamion(c)} <span class="ayuda">${esc(c.clasificacion.motivo)}</span></dd>
+      <dt>Nivel</dt><dd>${nivelTxt(c)}</dd>
+      <dt>Último abastecimiento</dt><dd>${hora(c.ultimo_abastecimiento)} (${hace(c.ultimo_abastecimiento)})</dd>
+    </dl>${accion}</div>
+    <h2>Alertas recientes</h2>
+    ${r.alertas.length ? `<div class="tabla"><table><thead><tr><th>Fecha</th><th>Nivel detectado</th><th>Situación</th></tr></thead><tbody>${r.alertas.map(a =>
+      `<tr><td>${hora(a.creada_en)}</td><td>${a.nivel_detectado === null ? '<span class="no-confiable">sin dato del sensor</span>' : esc(a.nivel_detectado) + ' %'}</td><td>${a.activa ? '<b class="c-critico">Activa</b>' : 'Atendida'}</td></tr>`).join('')}</tbody></table></div>`
+      : '<div class="tarjeta vacio"><b>Sin alertas registradas.</b>Este camión no ha bajado del umbral recientemente.</div>'}
+    <h2>Órdenes de este camión</h2>
+    ${r.ordenes.length ? `<div class="tabla"><table><thead><tr><th>Folio</th><th>Sector</th><th>Camión de combustible</th><th>Estado</th><th>Emitida</th></tr></thead><tbody>${r.ordenes.map(o =>
+      `<tr><td><a href="#orden/${esc(o.id_orden)}"><b>${esc(o.id_orden)}</b></a></td><td>${esc(o.sector?.nombre)}</td><td>${esc(o.carro?.nombre)}</td><td>${chip(o.estado)}${o.estado === 'en_proceso' && SESION.usuario.rol === 'controlador' ? ` <a class="btn chico" style="display:inline-flex;align-items:center;text-decoration:none;margin-left:6px" href="#orden/${esc(o.id_orden)}">Confirmar cierre</a>` : ''}</td><td>${hora(o.emitida_en)}</td></tr>`).join('')}</tbody></table></div>`
+      : '<div class="tarjeta vacio"><b>Sin órdenes anteriores.</b>Las órdenes que se asignen a este camión aparecerán aquí.</div>'}`;
+}
+
 // ---------------------------------------------------------------- listado (consultar) + crear
-async function verListado(mensajeArriba = '') {
+async function verListado(mensajeArriba = '', preCamion = '') {
   const rol = SESION.usuario.rol;
   const puedeCrear = rol === 'controlador' || MODO_PRUEBA;
-  $('vista').innerHTML = `<h1>Órdenes de reabastecimiento</h1>
+  $('vista').innerHTML = `${pintarNav('ordenes')}<h1>Órdenes de reabastecimiento</h1>
     <div id="resultado" aria-live="polite">${mensajeArriba}</div>
     ${puedeCrear ? `<h2>Asignar orden (HU-04)</h2><div id="formulario">${cargando('Cargando datos de la flota…')}</div>` : ''}
     <h2>${rol === 'operador' ? 'Órdenes de mi camión de combustible' : 'Todas las órdenes'}</h2>
     <div id="ordenes" aria-live="polite">${cargando('Cargando órdenes…')}</div>`;
-  if (puedeCrear) cargarOpciones();
+  if (puedeCrear) cargarOpciones(preCamion);
   cargarOrdenes();
+  if (preCamion && $('formulario')) $('formulario').scrollIntoView();
 }
 
-async function cargarOpciones() {
+async function cargarOpciones(preCamion = '') {
   const r = await api('api/opciones');
   if (!$('formulario')) return;
   if (!r.ok) {
     $('formulario').innerHTML = cajaError('No se pudieron cargar los datos de la flota.', r.mensaje, '<button class="btn chico" type="button" id="re-opc">Reintentar</button>');
-    $('re-opc').onclick = () => { $('formulario').innerHTML = cargando('Cargando datos de la flota…'); cargarOpciones(); };
+    $('re-opc').onclick = () => { $('formulario').innerHTML = cargando('Cargando datos de la flota…'); cargarOpciones(preCamion); };
     return;
   }
-  OPC = r; pintarFormulario({}, {});
+  OPC = r; pintarFormulario(preCamion ? { id_camion: preCamion } : {}, {});
+  if (preCamion && $('id_sector')) $('id_sector').focus();
 }
 
 function pintarFormulario(valores, errores) {
@@ -241,7 +335,7 @@ async function cargarOrdenes() {
 
 // ---------------------------------------------------------------- detalle + actualizar + anular
 async function verDetalle(id, mensajeArriba = '', motivoPrevio = null, errorMotivo = '') {
-  $('vista').innerHTML = `<p><a href="#ordenes">← Volver al listado</a></p><h1>Orden ${esc(id)}</h1><div id="resultado" aria-live="polite">${mensajeArriba}</div><div id="detalle">${cargando('Cargando orden…')}</div>`;
+  $('vista').innerHTML = `${pintarNav('ordenes')}<p><a href="#ordenes">← Volver al listado</a></p><h1>Orden ${esc(id)}</h1><div id="resultado" aria-live="polite">${mensajeArriba}</div><div id="detalle">${cargando('Cargando orden…')}</div>`;
   const r = await api('api/ordenes?id=' + encodeURIComponent(id));
   if (!r.ok) {
     $('detalle').innerHTML = cajaError(r.status === 404 ? 'No encontramos esa orden.' : 'No se pudo cargar la orden.', r.mensaje,
@@ -305,7 +399,7 @@ async function accionar(o, accion, motivo) {
   const r = await api('api/ordenes?id=' + encodeURIComponent(o.id_orden), { method:'PATCH', body: JSON.stringify({ accion, motivo }) });
   enviando = false;
   if (r.ok) {
-    const txt = { en_proceso:'quedó en proceso', cerrar:'quedó cerrada', anular:'quedó anulada (sigue guardada con su motivo)' }[accion];
+    const txt = { en_proceso:'quedó en proceso', cerrar:`quedó cerrada. ${esc(o.alerta?.id_camion || 'El camión')} pasó a «abastecido» en el monitoreo`, anular:'quedó anulada (sigue guardada con su motivo)' }[accion];
     return verDetalle(o.id_orden, `<div class="caja-ok" role="status"><b>✓ La orden ${esc(o.id_orden)} ${txt}.</b></div>`);
   }
   const titulo = r.status === 0 ? 'Sin conexión: no se guardó el cambio.' : r.status >= 500 ? 'Problema del sistema: no se guardó el cambio.' : 'No se guardó el cambio.';

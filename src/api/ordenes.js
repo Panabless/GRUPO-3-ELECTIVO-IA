@@ -107,15 +107,15 @@ async function crear(req, res, { token, yo }) {
 async function cambiar(req, res, { token, yo }, id) {
   const { accion, motivo } = leerBody(req);
   const ACCIONES = {
-    en_proceso: { rol: 'operador', desde: ['emitida'], hacia: 'en_proceso', texto: 'marcar en proceso' },
-    cerrar: { rol: 'controlador', desde: ['en_proceso'], hacia: 'cerrada', texto: 'confirmar el cierre' },
-    anular: { rol: 'controlador', desde: ['emitida', 'en_proceso'], hacia: 'anulada', texto: 'anular' }
+    en_proceso: { rol: 'operador', desde: ['emitida'], hacia: 'en_proceso', texto: 'marcar en proceso', permiso: 'marcar órdenes en proceso' },
+    cerrar: { rol: 'controlador', desde: ['en_proceso'], hacia: 'cerrada', texto: 'confirmar el cierre', permiso: 'confirmar el cierre de órdenes' },
+    anular: { rol: 'controlador', desde: ['emitida', 'en_proceso'], hacia: 'anulada', texto: 'anular', permiso: 'anular órdenes' }
   };
   const a = ACCIONES[accion];
   if (!a) return falla(res, 400, MENSAJES.accion_invalida);
 
   // 1. Rol, antes de mirar la orden.
-  if (yo.rol !== a.rol) return falla(res, 403, MENSAJES.rol_no_permite(yo.rol, `${a.texto} órdenes`));
+  if (yo.rol !== a.rol) return falla(res, 403, MENSAJES.rol_no_permite(yo.rol, a.permiso));
 
   // 2. Datos: el motivo de anulación es obligatorio.
   if (accion === 'anular') {
