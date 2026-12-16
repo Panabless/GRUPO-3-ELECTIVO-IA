@@ -98,7 +98,7 @@ Un hallazgo es un patrón: el mismo problema en **tres o más** participantes. H
 
 ## 5. Mejoras priorizadas (MoSCoW)
 
-Tablero: _(link a GitHub Projects)_. La clasificación la hizo el equipo.
+Tablero: [MoSCoW Avance 9 en GitHub Projects](https://github.com/users/Panabless/projects/1/views/1). La clasificación la hizo el equipo.
 
 | Mejora | Origen | MoSCoW | Categoría | Justificación |
 |---|---|---|---|---|
